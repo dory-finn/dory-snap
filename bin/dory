@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+: "${SNAP:?Run Dory using snap run dory}"
+# Snap's strict confinement provides isolation. Avoid Chromium's setuid helper.
+exec "$SNAP/app/dory" --no-sandbox "$@"

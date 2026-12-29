@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Dory
+Comment=Explore database schemas, write SQL and chart query results
+Exec=dory %U
+Terminal=false
+Type=Application
+Icon=${SNAP}/meta/gui/icon.png
+StartupWMClass=dory
+MimeType=x-scheme-handler/dory;
+Categories=Development;Database;

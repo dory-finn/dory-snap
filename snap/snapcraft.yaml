@@ -1,0 +1,58 @@
+name: dory
+title: Dory
+version: '0.44.0'
+summary: Explore databases, write SQL and chart query results
+description: |
+  Dory is a desktop SQL client for PostgreSQL, MySQL, ClickHouse and
+  other databases. Browse schemas and table relationships, run queries
+  in multiple tabs, and chart or export your results.
+
+  Your workspace and saved queries stay on your device. You can get
+  started without an account. Optional AI features send requests to
+  the model provider configured for your workspace.
+base: core24
+grade: stable
+confinement: strict
+license: Apache-2.0
+website: https://getdory.dev
+source-code: https://github.com/dorylab/dory
+issues: https://github.com/dorylab/dory/issues
+contact: https://github.com/dorylab/dory/issues
+platforms:
+  amd64:
+  arm64:
+apps:
+  dory:
+    command: bin/dory
+    extensions: [gnome]
+    plugs: [network, network-bind, browser-support, home, password-manager-service]
+    environment:
+      ELECTRON_OZONE_PLATFORM_HINT: auto
+parts:
+  dory:
+    plugin: nil
+    build-packages: [ca-certificates, curl]
+    override-pull: |
+      set -eu
+      case "$CRAFT_ARCH_BUILD_FOR" in
+        amd64) arch=x64; sha=3643964815b9fae433d830c9e9908a3350381b78605d42314d222c4d10f1c3d5 ;;
+        arm64) arch=arm64; sha=30f95b4617a9edbfbbecfd6dc9e8c1d157d4a821665ebbc57a563c428be32144 ;;
+        *) exit 1 ;;
+      esac
+      version="$CRAFT_PROJECT_VERSION"
+      curl --fail --location --retry 3 --output dory.deb \
+        "https://github.com/dorylab/dory/releases/download/v$version/Dory-$version-linux-$arch.deb"
+      echo "$sha  dory.deb" | sha256sum -c -
+      test "$(dpkg-deb -f dory.deb Architecture)" = "$CRAFT_ARCH_BUILD_FOR"
+      test "$(dpkg-deb -f dory.deb Version)" = "$version"
+    override-build: |
+      set -eu
+      dpkg-deb -x "$CRAFT_PART_SRC/dory.deb" unpacked
+      mv unpacked/opt/Dory "$CRAFT_PART_INSTALL/app"
+      cd "$CRAFT_PART_INSTALL"
+      rm app/chrome-sandbox app/resources/package-type app/resources/app-update.yml app/resources/apparmor-profile
+      find app -type f -perm /6002 -exec chmod u-s,g-s,o-w {} +
+      find app -type d -perm -0002 -exec chmod o-w {} +
+      install -Dm755 "$CRAFT_PROJECT_DIR/bin/dory" bin/dory
+      install -Dm644 "$CRAFT_PROJECT_DIR/LICENSE" app/LICENSE
+    stage-packages: [libnspr4, libnss3, libxss1, libsecret-1-0, libasound2t64, libasound2-data, libnotify4]
