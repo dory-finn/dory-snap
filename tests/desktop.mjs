@@ -114,11 +114,20 @@ try {
                 await delay(800);
                 execFileSync('import', ['-window', 'root', 'evidence/dialog.png']);
                 desktop('key', 'ctrl+a');
-                desktop('type', '--delay', '15', out + '/snap-result.csv');
+                desktop('type', '--delay', '15', 'snap-result.csv');
                 await delay(500);
-                desktop('key', 'Return');
+                const win = desktop('getactivewindow');
+                const dims = desktop('getwindowgeometry', '--shell', win);
+                const width = Number(dims.match(/WIDTH=(\d+)/)[1]);
+                const height = Number(dims.match(/HEIGHT=(\d+)/)[1]);
+                desktop('mousemove', '--window', win, String(width - 50), String(height - 24));
+                desktop('click', '1');
                 saved = true;
-                await delay(1300);
+                await delay(1200);
+                if (desktop('getactivewindow') === win) {
+                    desktop('key', 'alt+s');
+                    await delay(800);
+                }
                 execFileSync('import', ['-window', 'root', 'evidence/saved.png']);
             }
             for (const file of listCsv().filter(path => !original.includes(path))) {
