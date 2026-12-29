@@ -81,6 +81,7 @@ try {
     const table = page.getByTestId('result-table').filter({ visible: true }).first();
     await table.getByRole('tab', { name: /^Result 1/ }).click();
     await table.getByRole('button', { name: 'Download CSV' }).waitFor();
+    await until(async () => /\b42\b/.test(await table.innerText()) && (await table.innerText()).includes('Finished'), 20);
     console.log('PASS query result table');
     await shot('result');
     assert.match(await table.innerText(), /\b42\b/);
@@ -93,6 +94,10 @@ try {
         if (/result-set-exports|actions.execute/.test(res.url())) console.log('Export response', res.status(), res.headers()['content-disposition']);
     });
     const exports = [];
+    let exportUrl;
+    page.on('request', request => {
+        if (new URL(request.url()).pathname.startsWith('/api/result-set-exports/')) exportUrl = request.url();
+    });
     const desktop = (...args) => execFileSync('xdotool', args, {encoding:'utf8'}).trim();
     const listCsv = () => execFileSync('find', [home + '/snap/dory', out, '-type', 'f', '-iname', '*.csv'], {encoding:'utf8'}).trim().split('\n').filter(Boolean);
     const original = listCsv();
@@ -126,6 +131,10 @@ try {
         console.log('PASS exported CSV content');
     } catch (err) {
         console.log(String(err).slice(0, 200));
+        if (exportUrl) {
+            const response = await page.request.get(exportUrl);
+            console.log('Export validation:', response.status(), (await response.text()).slice(0,60));
+        }
         process.exitCode = 1;
     }
     await stop();
