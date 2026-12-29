@@ -10,7 +10,7 @@ const out = home + '/Downloads';
 let proc, browser, page;
 async function until(fn, seconds = 45) {
     for (let i = 0; i < 4 * seconds; i++) {
-        if (proc.exitCode !== null || proc.signalCode) throw Error('Desktop exited early');
+        if (proc.exitCode !== null || proc.signalCode) throw Error('Desktop exited early: ' + (proc.exitCode ?? proc.signalCode));
         const value = await fn();
         if (value) return value;
         await delay(250);
@@ -21,7 +21,7 @@ async function start(port) {
     proc = spawn('snap', ['run', 'dory', '--remote-debugging-port=' + port], { stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [proc.stdout, proc.stderr]) stream.on('data', buf => {
         for (const line of String(buf).split('\n')) {
-            if (/error|denied|failed|fatal|completed|renderer globals|missing|not found/i.test(line) && !/cookie|token|secret|password|devtools|authorization|session/i.test(line)) console.log(line.slice(0, 220));
+            if (line && !/cookie|token|secret|password|devtools|authorization|session|key=|credential|https?:/i.test(line)) console.log(line.slice(0, 220));
         }
     });
     const url = 'http://127.0.0.1:' + port;
