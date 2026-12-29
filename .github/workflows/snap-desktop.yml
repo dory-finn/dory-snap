@@ -1,0 +1,67 @@
+name: Snap 0.44.0 desktop validation
+on:
+  push:
+    branches: ['test/snap-0.44.0']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            build: 3402920
+            digest: 05962731ba67c37352cd123f73184a91a5d14c2e30f36d5eea19fdfdce5d0ee5ee68de5b0ec3e73599e361826cc6665048f951a0952832ae30a898b3107970af
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            build: 3402921
+            digest: 7ee012e9c891a965b2297a5219f82dce80abf353d811241c9f7d28e910092037f8a90664227043bc75ec2c3fa0e4d6ffd8c78eb6592828aba3d823268456c66b
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify Launchpad binary against the reviewed revision
+        env:
+          ARCH: ${{ matrix.arch }}
+          BUILD: ${{ matrix.build }}
+          DIGEST: ${{ matrix.digest }}
+        run: |
+          test "$(dpkg --print-architecture)" = "$ARCH"
+          curl --fail --location --silent --show-error --retry 3 --output dory.snap \
+            "https://launchpad.net/~dory-finn/+snap/dory/+build/$BUILD/+files/dory_0.44.0_${ARCH}.snap"
+          echo "$DIGEST  dory.snap" | sha512sum -c -
+      - name: Prepare Ubuntu desktop session
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends snapd xvfb xauth dbus-x11 openbox x11-utils xdg-user-dirs
+          sudo systemctl start snapd.socket
+          snap version
+          snap debug confinement
+          npm install --ignore-scripts --no-fund --no-audit --no-save playwright-core@1.59.1
+      - name: Install local Snap with strict confinement
+        run: |
+          sudo snap wait system seed.loaded
+          sudo snap install --dangerous ./dory.snap
+          snap list
+          snap connections dory
+          test "$(snap debug confinement)" = strict
+      - name: Run the installed desktop client
+        run: |
+          mkdir -p evidence "$HOME/Downloads"
+          xdg-user-dirs-update
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' bash -ec 'openbox & node tests/desktop.mjs'
+      - name: Diagnostics
+        if: failure()
+        run: |
+          snap changes || true
+          sudo journalctl -k --no-pager | grep 'DENIED.*snap.dory' | tail -15 || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: desktop-${{ matrix.arch }}
+          path: evidence/*.png
+          retention-days: 3
