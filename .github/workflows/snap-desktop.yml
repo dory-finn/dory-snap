@@ -42,7 +42,7 @@ jobs:
           sudo snap install --dangerous ./dory.snap &
           install=$!
           wait "$update"
-          sudo apt-get install -y -qq --no-install-recommends snapd xvfb xauth dbus-x11 dbus-user-session openbox x11-utils xdg-user-dirs xdotool xdg-desktop-portal-gtk xdg-desktop-portal
+          sudo apt-get install -y -qq --no-install-recommends snapd xvfb xauth dbus-x11 dbus-user-session openbox x11-utils imagemagick xdg-user-dirs xdotool xdg-desktop-portal-gtk xdg-desktop-portal
           wait "$install"
           sudo systemctl start snapd.socket
           snap version

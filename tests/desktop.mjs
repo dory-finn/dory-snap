@@ -21,7 +21,7 @@ async function start(port) {
     proc = spawn('snap', ['run', 'dory', '--remote-debugging-port=' + port], { stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [proc.stdout, proc.stderr]) stream.on('data', buf => {
         for (const line of String(buf).split('\n')) {
-            if (line && !/cookie|token|secret|password|devtools|authorization|session|key=|credential|https?:/i.test(line)) console.log(line.slice(0, 220));
+            if (line && !/dconf-WARNING|cookie|token|secret|password|devtools|authorization|session|key=|credential|https?:/i.test(line)) console.log(line.slice(0, 220));
         }
     });
     const url = 'http://127.0.0.1:' + port;
@@ -109,13 +109,17 @@ try {
             const title = desktop('getactivewindow','getwindowname');
             if (lastWindow !== title) console.log('Active window:', title.slice(0, 80));
             lastWindow = title;
-            if (!saved && /^save|^choose.*file|^select.*file/i.test(title)) {
+            const exportDialog = exportUrl && title.startsWith(new URL(exportUrl).origin + '/api/result-set-exports/');
+            if (!saved && (exportDialog || /^save|^choose.*file|^select.*file/i.test(title))) {
                 await delay(800);
+                execFileSync('import', ['-window', 'root', 'evidence/dialog.png']);
                 desktop('key', 'ctrl+a');
                 desktop('type', '--delay', '15', out + '/snap-result.csv');
                 await delay(500);
                 desktop('key', 'Return');
                 saved = true;
+                await delay(1300);
+                execFileSync('import', ['-window', 'root', 'evidence/saved.png']);
             }
             for (const file of listCsv().filter(path => !original.includes(path))) {
                 if (!exports.includes(file)) {
