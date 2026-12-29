@@ -42,7 +42,7 @@ jobs:
           sudo snap install --dangerous ./dory.snap &
           install=$!
           wait "$update"
-          sudo apt-get install -y -qq --no-install-recommends snapd xvfb xauth dbus-x11 dbus-user-session openbox x11-utils xdg-user-dirs
+          sudo apt-get install -y -qq --no-install-recommends snapd xvfb xauth dbus-x11 dbus-user-session openbox x11-utils xdg-user-dirs xdotool xdg-desktop-portal-gtk xdg-desktop-portal
           wait "$install"
           sudo systemctl start snapd.socket
           snap version
@@ -61,7 +61,7 @@ jobs:
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
           systemctl --user start dbus.socket
-          systemd-run --user --scope --quiet xvfb-run -a -s '-screen 0 1600x1000x24' bash -ec 'openbox & node tests/desktop.mjs'
+          systemd-run --user --scope --quiet xvfb-run -a -s '-screen 0 1600x1000x24' bash -ec 'openbox & dbus-update-activation-environment --systemd DISPLAY XAUTHORITY; node tests/desktop.mjs'
       - name: Diagnostics
         if: failure()
         run: |

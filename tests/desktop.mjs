@@ -83,14 +83,51 @@ try {
     await table.getByRole('button', { name: 'Download CSV' }).waitFor();
     console.log('PASS query result table');
     await shot('result');
+    assert.match(await table.innerText(), /\b42\b/);
     await table.getByRole('button', { name: 'Download CSV' }).click();
     const session = await page.context().newCDPSession(page);
-    await session.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: out });
-    await page.getByRole('menuitem', { name: 'CSV', exact: true }).click();
-    const csv = await until(async () => (await readdir(out)).find(n => n.endsWith('.csv')), 15);
-    const body = (await readFile(out + '/' + csv, 'utf8')).replaceAll('"', '').trim();
-    assert.match(body, /^answer\r?\n42$/);
-    console.log('PASS exported CSV content');
+    await session.send('Browser.setDownloadBehavior', { behavior: 'default', eventsEnabled: true });
+    session.on('Browser.downloadWillBegin', ev => console.log('Download:', ev.suggestedFilename));
+    session.on('Browser.downloadProgress', ev => console.log('Download:', ev.state, ev.receivedBytes));
+    page.on('response', res => {
+        if (/result-set-exports|actions.execute/.test(res.url())) console.log('Export response', res.status(), res.headers()['content-disposition']);
+    });
+    const exports = [];
+    const desktop = (...args) => execFileSync('xdotool', args, {encoding:'utf8'}).trim();
+    const listCsv = () => execFileSync('find', [home + '/snap/dory', out, '-type', 'f', '-iname', '*.csv'], {encoding:'utf8'}).trim().split('\n').filter(Boolean);
+    const original = listCsv();
+    const menu = page.getByRole('menuitem', { name: 'CSV', exact: true });
+    await menu.click();
+    try {
+        let lastWindow, saved = false;
+        await until(async () => {
+            const title = desktop('getactivewindow','getwindowname');
+            if (lastWindow !== title) console.log('Active window:', title.slice(0, 80));
+            lastWindow = title;
+            if (!saved && /^save|^choose.*file|^select.*file/i.test(title)) {
+                await delay(800);
+                desktop('key', 'ctrl+a');
+                desktop('type', '--delay', '15', out + '/snap-result.csv');
+                await delay(500);
+                desktop('key', 'Return');
+                saved = true;
+            }
+            for (const file of listCsv().filter(path => !original.includes(path))) {
+                if (!exports.includes(file)) {
+                    console.log('Found CSV:', file);
+                    exports.push(file);
+                }
+                if (!file.startsWith(out + '/') && !file.includes('/Downloads/')) continue;
+                const data = (await readFile(file, 'utf8')).replaceAll('"', '').trim();
+                if (/^answer\r?\n42$/.test(data)) return true;
+                if (data) throw Error('Unexpected CSV: ' + JSON.stringify(data.slice(0,64)));
+            }
+        }, 20);
+        console.log('PASS exported CSV content');
+    } catch (err) {
+        console.log(String(err).slice(0, 200));
+        process.exitCode = 1;
+    }
     await stop();
     await start(9432);
     await card().waitFor();
@@ -98,7 +135,7 @@ try {
     console.log('PASS persisted SQLite connection across restart');
     await shot('restart');
     await stop();
-    process.exit(0);
+    process.exit(process.exitCode || 0);
 } catch (e) {
     console.error(String(e).slice(0, 900));
     if (page && !page.isClosed()) {
